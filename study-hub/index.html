@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paper Trail: past papers and notes</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f6fc;--card:#fff;--ink:#14215c;--line:#c9d3ee;--hi:#ffe45c}
+@media(prefers-color-scheme:dark){:root{--bg:#111936;--card:#1a2450;--ink:#edf1ff;--line:#38467d;--hi:#ffe45c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Atkinson Hyperlegible",sans-serif}
+main{max-width:900px;margin:auto;padding:24px 16px}
+h1,h2{font-family:"Bricolage Grotesque",sans-serif;line-height:1.1}
+h1{font-size:clamp(2rem,7vw,3.8rem);margin:.3em 0}
+input,button,.btn{font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer;text-decoration:none}
+#q{width:100%;padding:16px;border:2px solid var(--ink);cursor:text;font-size:1.15rem}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+button[aria-pressed=true]{background:var(--hi);color:#14215c;border-color:var(--hi);font-weight:700}
+li{list-style:none;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border-bottom:1.5px solid var(--line);padding:12px}
+ul{padding:0}
+li div{flex:1;min-width:200px}
+small{display:block;opacity:.8}
+#clock{font:700 3rem "Bricolage Grotesque",sans-serif;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<main>
+<h1>Find your paper. Start revising.</h1>
+<p>Past papers, mark schemes and notes for O Level, IGCSE, A Level and more.</p>
+<input id="q" type="search" placeholder="Search a subject or code, e.g. Physics or 9709" aria-label="Search subjects">
+<div class="row" id="levels"></div>
+<ul id="list"></ul>
+
+<h2>Exam timer</h2>
+<p>Practise a paper under real time pressure.</p>
+<div id="clock" role="timer">00:00</div>
+<div class="row">
+  <label>Minutes <input id="mins" type="number" value="75" min="1" max="240"></label>
+  <button id="start">Start timer</button>
+  <button id="stop">Stop</button>
+</div>
+
+<h2>Other boards</h2>
+<div class="row" id="other"></div>
+<p><small>Links go to exam boards and Google searches. We don’t host papers. Very recent papers may only be available through your school.</small></p>
+</main>
+<script src="data.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+let level = "All", saved = [];
+try { saved = JSON.parse(localStorage.getItem("saved")) || []; } catch {}
+
+const google = t => "https://www.google.com/search?q=" + encodeURIComponent(t);
+const link = (text, url) => `<a class="btn" target="_blank" rel="noopener" href="${url}">${text}</a>`;
+
+function render() {
+  const q = $("#q").value.trim().toLowerCase();
+  const shown = rows.filter(([l, b, n, c]) => {
+    const inTab = level === "All" || (level === "Saved" ? saved.includes(l + b + n) : l === level);
+    return inTab && `${n} ${c} ${b} ${l}`.toLowerCase().includes(q);
+  });
+  $("#list").innerHTML = shown.map(([l, b, n, c, notes]) => {
+    const id = l + b + n, what = `${b} ${l} ${n} ${c}`;
+    const site = "site:" + official[b][0] + " ";
+    return `<li><div><b>${n}</b> ${c}<small>${l}, ${b}</small></div>
+      ${link("Past papers", google(site + what + " past papers"))}
+      ${link("Mark schemes", google(site + what + " mark scheme"))}
+      ${link("Notes", notes || google(what + " revision notes"))}
+      <button data-id="${id}" aria-pressed="${saved.includes(id)}">${saved.includes(id) ? "Saved" : "Save"}</button></li>`;
+  }).join("") || "<li>No subjects here yet. Try another search, or save a subject first.</li>";
+}
+
+$("#levels").innerHTML = ["All","O Level","IGCSE","A Level","Saved"]
+  .map(l => `<button aria-pressed="${l === "All"}">${l}</button>`).join("");
+$("#levels").onclick = e => {
+  if (e.target.tagName !== "BUTTON") return;
+  level = e.target.textContent;
+  [...$("#levels").children].forEach(b => b.setAttribute("aria-pressed", b === e.target));
+  render();
+};
+$("#list").onclick = e => {
+  const id = e.target.dataset.id;
+  if (!id) return;
+  saved = saved.includes(id) ? saved.filter(x => x !== id) : [...saved, id];
+  try { localStorage.setItem("saved", JSON.stringify(saved)); } catch {}
+  render();
+};
+$("#q").oninput = render;
+$("#other").innerHTML = otherBoards.map(([n, u]) => link(n, u)).join("");
+
+let tick;
+$("#start").onclick = () => {
+  clearInterval(tick);
+  const end = Date.now() + $("#mins").value * 60000;
+  const update = () => {
+    const s = Math.max(0, Math.round((end - Date.now()) / 1000));
+    $("#clock").textContent = s ? `${String(Math.floor(s / 60)).padStart(2,"0")}:${String(s % 60).padStart(2,"0")}` : "Time’s up";
+    if (!s) clearInterval(tick);
+  };
+  update();
+  tick = setInterval(update, 500);
+};
+$("#stop").onclick = () => clearInterval(tick);
+render();
+</script>
+</body>
+</html>
